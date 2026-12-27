@@ -1,4 +1,4 @@
-
+﻿
 import asyncio
 import json
 import os
@@ -50,6 +50,8 @@ from agent.agent import (
     extract_requested_city,
     extract_requested_deadline_minutes,
     create_pending_confirmation,
+    validate_recommendation_ids,
+    sanitize_unverified_allergen_claims,
 )
 
 
@@ -61,7 +63,7 @@ RESULTS_PATH = (
     / "agent_eval_results_after_validator.json"
 )
 
-MAX_EVALUATION_INTENTS = 5
+MAX_EVALUATION_INTENTS = 40
 
 
 # --------------------------------------------------
@@ -147,7 +149,7 @@ ORDER PLACEMENT SECURITY
 6. After preview_order, clearly show the restaurant,
    dishes, quantities, prices, and total.
 7. Ask the user to explicitly confirm the order.
-8. For totals above ₹2,000, the application will request
+8. For totals above â‚¹2,000, the application will request
    a separate approval.
 9. Never describe a preview as a completed order.
 """
@@ -185,7 +187,7 @@ async def evaluate_intent(client, intent):
         "input_tokens": 0,
         "output_tokens": 0,
     }
-
+    menu_lookup = {}
     async with streamablehttp_client(
         os.environ["MCP_SERVER_URL"],
         headers=headers,
@@ -321,6 +323,21 @@ async def evaluate_intent(client, intent):
                     result["final_response"] = (
                         response.text or ""
                     )
+
+                    if menu_lookup:
+                        result["final_response"] = (
+                            validate_recommendation_ids(
+                                result["final_response"],
+                                menu_lookup,
+                            )
+                        )
+                        result["final_response"] = (
+                            sanitize_unverified_allergen_claims(
+                                response_text=result["final_response"],
+                                profile=user_profile,
+                            )
+                        )
+
                     break
 
                 function_responses = []
@@ -350,6 +367,7 @@ async def evaluate_intent(client, intent):
                         requested_deadline_minutes=(
                             requested_deadline_minutes
                         ),
+                        menu_lookup=menu_lookup,
                     )
 
                     # Record actual MCP tool response.
@@ -1000,3 +1018,6 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
+
+

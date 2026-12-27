@@ -22,7 +22,7 @@ from evaluation.scoring import score_recommendations
 
 
 RESULTS_PATH = (
-    ROOT_DIR / "evaluation" / "agent_eval_results.json"
+    ROOT_DIR / "evaluation" / "agent_eval_results_after_validator.json"
 )
 
 BACKUP_PATH = (
