@@ -4,7 +4,8 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from backend.database import SessionLocal
+from backend.database import Base, engine, SessionLocal
+from backend import models
 from backend.models import Restaurant, Dish
 
 
@@ -77,6 +78,7 @@ def import_dishes(db):
 
 
 def seed_database():
+    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
     try:
