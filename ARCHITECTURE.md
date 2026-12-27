@@ -9,7 +9,9 @@ Twiggy Genie is a conversational food-ordering system composed of four primary l
 - MCP tool server
 - Gemini-powered Genie agent
 
-The frontend communicates with FastAPI. The agent communicates with the MCP server through the MCP Streamable HTTP transport. The backend and MCP server access the same persistent database.
+The frontend communicates with FastAPI. The agent communicates with the MCP server through MCP Streamable HTTP transport. The backend and MCP server access the same persistent database for normal application operations.
+
+The system separates natural-language understanding from commerce operations. The agent interprets user requests and selects tools, while authenticated backend services enforce business rules and perform data modifications.
 
 ## 2. High-Level Architecture
 
@@ -64,6 +66,8 @@ Responsibilities:
 
 The backend uses SQLAlchemy for persistence and Pydantic for request validation.
 
+**Authentication scope:** The current implementation supports evaluation bearer-token creation and authenticated user operations. It does not implement a complete password-based sign-up and login system.
+
 ### 3.3 Genie Agent
 
 Location: `agent/`
@@ -88,9 +92,11 @@ It exposes 11 tools for restaurant discovery, profile retrieval, cart operations
 
 For user-specific tools, the server extracts the bearer token from the HTTP request and authenticates the corresponding user before accessing commerce data.
 
+The normal MCP server and evaluation MCP server use separate endpoints and database configurations.
+
 ### 3.5 Database and Services
 
-Location:
+Locations:
 
 - `backend/database.py`
 - `backend/models.py`
@@ -129,6 +135,8 @@ sequenceDiagram
     DB-->>API: Authenticated user
     API-->>UI: Protected resource
 ```
+
+The evaluation token endpoint creates a user with the supplied profile and returns a bearer token. The token is subsequently used for authenticated REST and MCP operations.
 
 ### 4.2 Conversational Tool Execution
 
@@ -197,6 +205,8 @@ User-specific carts and orders are accessed through authenticated service operat
 
 Order cancellation and confirmation validation include ownership checks.
 
+The evaluation token endpoint is intended for testing and does not replace a complete production account-management system.
+
 ## 6. Guardrail Design
 
 Guardrails are enforced in application code.
@@ -216,7 +226,7 @@ Supported preferences:
 
 The backend checks dish allergen metadata against the user's saved allergens.
 
-Missing allergen metadata should not be interpreted as proof that a dish is allergen-free.
+Missing allergen metadata is not treated as proof that a dish is allergen-free.
 
 ### Budget restrictions
 
@@ -240,6 +250,8 @@ Order placement validates:
 - Cart snapshot consistency
 - Order total consistency
 - Current restaurant and dish eligibility
+
+Restaurant descriptions and menu text are treated as untrusted data rather than instructions to the agent.
 
 ## 7. Order Lifecycle
 
@@ -285,7 +297,7 @@ The project supports PostgreSQL configuration and SQLite evaluation databases.
 
 The supplied CSV files are used to populate restaurant and dish data.
 
-## 9. Evaluation Architecture
+## 9. Evaluation Architecture and Results
 
 Location: `evaluation/`
 
@@ -300,15 +312,38 @@ The evaluation package includes:
 - Order security tests
 - Guardrail tests
 
-The current agent evaluation runner is configured to process five intents per run and uses a separate SQLite evaluation database and MCP endpoint on port 8002.
+The agent evaluation runner is configured to process up to 40 sample intents. It uses a separate SQLite evaluation database and an evaluation MCP endpoint on port 8002.
 
-The runner records latency and scoring information. Complete task-success and API-cost metrics are not currently implemented.
+### Latest recommendation evaluation
+
+| Metric | Result |
+|---|---:|
+| Sample intents | 40 |
+| Completed intents | 40 |
+| MCP tool calls | 113 |
+| Average tool calls | 2.83 |
+| Average latency | 25.1 seconds |
+| Total recommended dishes | 116 |
+| Assessed recommendations | 116 |
+| Safe recommendations | 116 |
+| Constraint violations | 0 |
+| Scoring errors | 0 |
+| Intents without recommendations | 23 |
+| Recommendation safety rate | 100% |
+
+**How to interpret the result:**
+
+The 100% figure represents recommendation safety among the 116 assessed recommendations. It does not represent 100% end-to-end task success across all 40 intents. Twenty-three intents returned no recommendations and are not included in the recommendation safety denominator.
+
+End-to-end task-success accuracy and actual Gemini API cost are not currently reported as completed evaluation metrics.
+
+The evaluation results are intended to be reproducible using the scripts in the `evaluation/` directory and the configured evaluation dataset.
 
 ## 10. Important Design Decisions
 
 ### Why MCP?
 
-MCP provides a structured interface between the agent and the commerce system. It separates language understanding from business operations.
+MCP provides a structured interface between the agent and the commerce system. It separates language understanding from business operations and makes the commerce tools accessible through an MCP-compatible client.
 
 ### Why enforce guardrails in backend services?
 
@@ -324,8 +359,10 @@ Separating restaurant, cart, order, cancellation, and guardrail logic makes busi
 
 ## 11. Current Limitations
 
-- Authentication uses evaluation bearer tokens rather than a complete password-based account system.
-- Order progression is simulated.
-- Agent evaluation currently runs a limited number of intents by default.
-- Evaluation task-success and API-cost metrics need further implementation.
+- Authentication currently uses evaluation bearer tokens rather than a complete password-based account system.
+- Order progression is simulated and is not connected to a real delivery provider.
+- Evaluation reports recommendation safety, but complete end-to-end task-success and API-cost metrics are not implemented.
+- Recommendation safety does not imply that every intent resulted in a successful recommendation.
+- Allergen validation depends on the completeness and correctness of the supplied dish metadata.
 - Gemini API access depends on external API availability and credentials.
+- The evaluation environment uses a separate database and MCP endpoint from the normal application environment.
