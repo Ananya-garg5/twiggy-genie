@@ -1,5 +1,9 @@
 ﻿# Twiggy Genie
 
+## Live Demo
+
+[Open Twiggy Genie](https://twiggy-genie-h7mcm54zw-ananya-garg.vercel.app)
+
 An AI-powered food ordering assistant that converts natural-language requests into restaurant discovery, menu selection, cart management, and secure order placement.
 
 Twiggy Genie combines a React frontend, FastAPI commerce backend, Model Context Protocol (MCP) server, and Gemini-powered conversational agent.
