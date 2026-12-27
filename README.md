@@ -14,6 +14,7 @@ Twiggy Genie combines a React frontend, FastAPI commerce backend, Model Context 
 - **Order tracking:** Track order status and cancel eligible orders.
 - **Guardrails:** Enforce dietary restrictions, allergen restrictions, budget checks, and large-order confirmation in backend code.
 - **MCP integration:** Expose commerce operations as typed MCP tools.
+- **Recommendation validation:** Verify recommended dish IDs against retrieved menus and sanitize unsupported allergen-free claims.
 
 ## Technology Stack
 
@@ -68,6 +69,7 @@ Twiggy_Genie/
 ├── evaluation/
 │   ├── setup_eval_db.py
 │   ├── run_agent_eval.py
+│   ├── rescore_results.py
 │   ├── scoring.py
 │   └── test_*.py
 ├── frontend/
@@ -93,7 +95,7 @@ Twiggy_Genie/
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/Ananya-garg5/twiggy-genie.git
 cd Twiggy_Genie
 ```
 
@@ -124,7 +126,7 @@ cd ..
 
 Create a local `.env` file using `.env.example` as a template.
 
-Required configuration:
+Example configuration:
 
 ```dotenv
 DB_HOST=localhost
@@ -340,7 +342,7 @@ The following results were obtained during development:
 
 These are previously completed test results, not a claim that every possible integration or hidden evaluation test passes.
 
-### Agent evaluation
+### Agent Evaluation
 
 The evaluation runner is located at:
 
@@ -348,11 +350,30 @@ The evaluation runner is located at:
 evaluation/run_agent_eval.py
 ```
 
-It currently processes five intents per run. It records execution latency and constraint-scoring information.
+It evaluates up to 40 intents per run by default and skips intents that have already been completed.
+
+The evaluation runner uses an isolated MCP server on port `8002`, connected to the evaluation database. Start the evaluation MCP instance before running the evaluation.
+
+The evaluation process records execution latency, MCP tool usage, and recommendation constraint-scoring information.
+
+The final saved evaluation results were rescored using `evaluation/rescore_results.py`.
+
+**Final evaluation results:**
+
+| Metric | Result |
+|---|---:|
+| Evaluation intents | 40 |
+| Assessed recommendations | 116 |
+| Safe recommendations | 116 |
+| Constraint violations | 0 |
+| Scoring errors | 0 |
+| Recommendation safety | 100% |
+
+Recommendation safety measures whether assessed recommended dishes satisfy the evaluated constraints. It is not an overall task-completion accuracy metric.
+
+Intents without recommendations are not included in the assessed recommendation count. Therefore, the 100% safety rate should not be interpreted as 100% success across all 40 intents.
 
 Task-success rate and actual Gemini API cost are not currently reported as complete evaluation metrics.
-
-The evaluation MCP server is configured separately on port `8002` by the runner. Start an isolated MCP instance on that port, connected to the evaluation database, before running the agent evaluation.
 
 ## Frontend Quality Checks
 
@@ -369,9 +390,11 @@ Both lint and production build completed successfully during development.
 
 - Authentication uses generated evaluation bearer tokens rather than a complete email/password account system.
 - Order progression is simulated rather than connected to a real restaurant delivery network.
-- Agent evaluation currently runs a limited five-intent batch by default.
-- Gemini API access requires a valid API key.
 - Restaurant and dish availability is based on the supplied dataset.
+- Allergen safety depends on the completeness and reliability of the supplied menu metadata. Missing allergen information cannot independently establish that a dish is allergen-free.
+- Gemini API access requires a valid API key.
+- Evaluation safety metrics do not represent complete task-success accuracy.
+- The application is a functional prototype and is not integrated with a live food delivery provider.
 
 ## Security and Repository Hygiene
 
@@ -388,4 +411,4 @@ Do not commit credentials, generated tokens, or local database files.
 
 ## License
 
-Add an appropriate license before distributing or reusing this project publicly.
+No license has been added yet. Add an appropriate license before distributing or reusing this project publicly.
